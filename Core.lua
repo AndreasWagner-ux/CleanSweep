@@ -12,7 +12,7 @@ ns.DB = NexusDB_AW_API
 -- Saved data
 ------------------------------------------------------------
 -- CleanSweepDB.settings; CleanSweepCharDB: profs = { [key] = true } or false (none wanted), nil = not asked yet,
--- later = { [quest] = time } put off with "Later", zone = the zone being done
+-- later = { [quest] = time } put off with "Later", area = the zone being done, at = { [area] = place in its list }
 function ns.InitDB()
     CleanSweepDB = CleanSweepDB or {}
     CleanSweepDB.settings = CleanSweepDB.settings or {}
@@ -55,7 +55,7 @@ function ns.Body()
     local ok, dead = pcall(UnitIsDeadOrGhost, "player")
     if not ok or dead ~= true then return end
     local ok2, here = pcall(C_Map.GetBestMapForUnit, "player")
-    for _, map in ipairs({ ok2 and here or 1429, 1429, 1453, 1431 }) do
+    for _, map in ipairs({ ok2 and here or 1429, 1429, 1453, 1436, 1431, 1433 }) do
         local ok3, pos = pcall(C_DeathInfo and C_DeathInfo.GetCorpseMapPosition or error, map)
         if ok3 and pos and pos.GetXY then
             local x, y = pos:GetXY()
@@ -105,7 +105,8 @@ function ns.ZoneName(map)
 end
 function ns.AreaName(area)
     local ok, n = pcall(C_Map.GetAreaInfo, area)
-    return ok and type(n) == "string" and n ~= "" and n or (area == 9 and "Northshire Valley" or "Elwynn Forest")
+    local i = ns.ZoneIndex(area)
+    return ok and type(n) == "string" and n ~= "" and n or i and ns.ZONES[i].name or "?"
 end
 
 ------------------------------------------------------------
@@ -160,11 +161,7 @@ end
 ------------------------------------------------------------
 -- The inn of a zone and the hearthstone (30 Dec 2026, Andreas: set it in Goldshire)
 ------------------------------------------------------------
--- [index in ZONES] = innkeeper; names = how the game may call the place in GetBindLocation
-ns.INNS = {
-    [2] = { map = 1429, x = 43.77, y = 65.8, npc = 295, name = DE and "Gastwirt Farley" or "Innkeeper Farley", town = DE and "Goldhain" or "Goldshire",
-        names = { ["Goldhain"] = true, ["Goldshire"] = true, ["Gasthaus Zur Höhle des Löwen"] = true, ["Lion's Pride Inn"] = true } },
-}
+-- ns.INNS: [index in ZONES] = innkeeper; names = how the game may call the place in GetBindLocation
 local STONE = 6948
 local function Bound()
     local ok, n = pcall(GetBindLocation)
@@ -198,6 +195,51 @@ function ns.StoneReady()
         return duration < 2 -- the global cooldown does not count
     end)
     return ok and ready
+end
+
+------------------------------------------------------------
+-- Repair and sell (31 Dec 2026, Andreas)
+------------------------------------------------------------
+-- ns.SHOPS: they repair and buy; places from NexusDB, in the files of the zones, so that its big list does not have to be loaded
+local AGAIN = 900 -- seconds: after a visit it does not ask again for what you wanted to keep
+local sold, repaired = -AGAIN, -AGAIN
+function ns.AtShop()
+    sold = GetTime()
+    if CanMerchantRepair and CanMerchantRepair() then repaired = GetTime() end
+end
+-- the most worn piece, 0 to 1
+local function Worn()
+    local low = 1
+    for slot = 1, 18 do
+        local ok, now, max = pcall(GetInventoryItemDurability, slot)
+        if ok and now and max and max > 0 and now / max < low then low = now / max end
+    end
+    return low
+end
+-- free places in the normal bags, nil = the game does not say it
+local function Free()
+    local fn = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+    local n
+    for bag = 0, 4 do
+        local ok, free, kind = pcall(fn, bag)
+        if ok and type(free) == "number" and (kind or 0) == 0 then n = (n or 0) + free end
+    end
+    return n
+end
+-- "now" = go there first, "soon" = when somebody is near, nil = not needed; and the reason
+function ns.ShopNeed()
+    if MerchantFrame and MerchantFrame:IsShown() then return end
+    local t, want, why = GetTime(), nil, {}
+    local worn, free = Worn(), Free()
+    if t - repaired >= AGAIN and worn <= 0.6 then
+        want = worn <= 0.25 and "now" or "soon"
+        why[1] = TX("Your most worn piece is at %d%%."):format(math.floor(worn * 100))
+    end
+    if t - sold >= AGAIN and free and free <= 4 then
+        want = free <= 1 and "now" or want or "soon"
+        why[#why + 1] = free == 1 and TX("Only one free place left in your bags.") or TX("%d free places left in your bags."):format(free)
+    end
+    return want, table.concat(why, " ")
 end
 
 ------------------------------------------------------------
@@ -242,7 +284,7 @@ function ns.Profs()
     return profs
 end
 -- skill lines this character has learned
-local learned
+local learned, highest = nil, {} -- highest = the most the learned rank allows: 75, 150 ...
 function ns.WipeSkills() learned = nil end
 local function Learned()
     if learned then return learned end
@@ -252,8 +294,8 @@ local function Learned()
         for i = 1, 6 do
             local idx = select(i, GetProfessions())
             if idx then
-                local ok, _, _, rank, _, _, _, line = pcall(GetProfessionInfo, idx)
-                if ok and line then learned[line] = rank or 1 end
+                local ok, _, _, rank, max, _, _, line = pcall(GetProfessionInfo, idx)
+                if ok and line then learned[line] = rank or 1; highest[line] = max end
             end
         end
     end
@@ -291,6 +333,69 @@ function ns.ProfTeachers(p)
     end
     teachers[p.key] = { out, first and first.level or 0, first and first.cost or 0 }
     return out, teachers[p.key][2], teachers[p.key][3]
+end
+
+-- 31 Dec 2026 (Andreas: visits to the trainers in Stormwind): the next rank of a learned profession, when skill, level and
+-- money are enough: { id, max, cost }, trainers
+local rankTeachers = {}
+function ns.NextRank(p)
+    local skill, max = ns.Skill(p.line), highest[p.line]
+    if skill == 0 or not max or max == 0 then return end
+    local ok, ranks = pcall(ns.DB.ProfessionRanks, p.key)
+    for _, r in ipairs(ok and ranks or {}) do
+        if r.max > max then
+            if skill < r.skill or ns.Level() < (r.level or 0) or (GetMoney() or 0) < (r.cost or 0) then return end
+            local out = rankTeachers[r.id]
+            if not out then
+                out = {}
+                local ok2, list = pcall(ns.DB.Teachers, r.id)
+                for _, t in ipairs(ok2 and list or {}) do
+                    local n = type(t) == "table" and (t.npc or t[1]) or t
+                    local ok3, who = pcall(ns.DB.Trainer, n)
+                    if ok3 and who and who.map and who.x then out[#out + 1] = { map = who.map, x = who.x, y = who.y, name = who.name, npc = n } end
+                end
+                rankTeachers[r.id] = out
+            end
+            return r, out
+        end
+    end
+end
+
+-- 31 Dec 2026 (Andreas): it does not matter whether there is something to learn, players should know where their trainers in
+-- Stormwind are: { [key] = { trainers, profession or nil } }, only those you have not been to yet (C().met)
+local CITY = 1453
+local cityTeachers
+function ns.Unmet()
+    if not cityTeachers then
+        cityTeachers = {}
+        local all = {}
+        local ok, list = pcall(ns.DB.ClassTrainers, (select(2, UnitClass("player"))))
+        for _, t in ipairs(ok and list or {}) do if t.map == CITY and not t.top then all[#all + 1] = t end end
+        cityTeachers.class = { all }
+        for _, p in ipairs(ns.Profs()) do
+            local out = {}
+            for _, t in ipairs((ns.ProfTeachers(p))) do if t.map == CITY then out[#out + 1] = t end end
+            cityTeachers[p.key] = { out, p }
+        end
+    end
+    local met, left = ns.C().met or {}, {}
+    for key, e in pairs(cityTeachers) do
+        if not met[key] and #e[1] > 0 and (key == "class" or ns.WantsProf(e[2].line)) then left[key] = e end
+    end
+    return left
+end
+-- a few seconds beside one of them, or gone again after that: you have been there
+local since = {}
+function ns.Meet(pc, px, py)
+    for key, e in pairs(ns.Unmet()) do
+        local near
+        for _, t in ipairs(e[1]) do if ns.Dist(t, pc, px, py) < 10 then near = true end end
+        if near then since[key] = since[key] or GetTime() end
+        if since[key] and (not near or GetTime() - since[key] >= 6) then
+            ns.C().met = ns.C().met or {}
+            ns.C().met[key] = true
+        end
+    end
 end
 
 ------------------------------------------------------------
@@ -351,6 +456,20 @@ local function Known(id)
 end
 -- what can be learned now if the money is enough for one of them, the cheapest first:
 -- { spells }, sum in copper, trainers that teach some of it, for how many the money is enough
+-- does the class trainer have something new for you at exactly this level?
+function ns.SpellsAt(level)
+    for _, s in ipairs(Spells()) do
+        if s.level == level and (s.cost or 0) > 0 and not s.skills and not Known(s.id) and (not s.talent or Known(s.talent)) then return true end
+    end
+    return false
+end
+-- how far to the nearest trainer who teaches your class up to the top?
+function ns.ClassTrainerDist(pc, px, py)
+    local ok, all = pcall(ns.DB.ClassTrainers, CLASS)
+    local best = 1e7
+    for _, t in ipairs(ok and all or {}) do if not t.top then best = math.min(best, ns.Dist(t, pc, px, py)) end end
+    return best
+end
 function ns.NewSpells()
     local level, money, list = ns.Level(), GetMoney() or 0, {}
     local pick = WhereToTrainCharDB and WhereToTrainCharDB.pick or {} -- unticked in Where to Train?: not wanted

@@ -160,7 +160,8 @@ local function Make()
 end
 
 local ICONS = { from = "Interface\\GossipFrame\\AvailableQuestIcon", to = "Interface\\GossipFrame\\ActiveQuestIcon",
-    obj = "Interface\\Icons\\Ability_DualWield", buy = "Interface\\Icons\\INV_Misc_Coin_01", spells = "Interface\\Icons\\INV_Misc_Book_09", learn = "Interface\\Icons\\INV_Misc_Book_09" }
+    obj = "Interface\\Icons\\Ability_DualWield", buy = "Interface\\Icons\\INV_Misc_Coin_01", spells = "Interface\\Icons\\INV_Misc_Book_09", learn = "Interface\\Icons\\INV_Misc_Book_09",
+    rank = "Interface\\Icons\\INV_Misc_Book_09", meet = "Interface\\Icons\\INV_Misc_Book_09" }
 -- points to the step that is to be done now
 function A.Follow(plan)
     local s = plan and plan.now

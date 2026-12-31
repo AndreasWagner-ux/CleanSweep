@@ -13,7 +13,7 @@ local offset = 0
 local GROUPS = {
     { "Missed so far", {}, true }, { "Taken", { ready = true, active = true } }, { "You can take", { open = true } },
     { "Still to come", { locked = true, level = true, skill = true } }, { "For later, when your level is higher", { later = true } },
-    { "Kept: needs a group or a higher level", { wait = true } }, { "Comes after a group quest", { group = true } }, { "Done", { done = true } },
+    { "Kept: needs a group or a higher level", { wait = true } }, { "Needs a group or a higher level first", { group = true } }, { "Needs a quest from another zone first", { shut = true } }, { "Kept: needs more profession skill", { craft = true } }, { "Only if you find it: starts with a chance drop", { luck = true } }, { "Done", { done = true } },
 }
 
 local function Build()
@@ -44,6 +44,11 @@ end
 local function Right(e, q)
     if e.state == "ready" then return TX("done, hand it in"), UI.GREEN end
     if e.state == "done" then return "", UI.GREY end
+    if e.state == "craft" then
+        local _, p = ns.WantsProf(q.skill[1])
+        return TX("%s %d of %d"):format(p and p.name or "?", ns.Skill(q.skill[1]), q.craft), UI.GOLD
+    end
+    if e.state == "luck" then return TX("Level %d"):format(q.ql), UI.GREY end
     if e.state == "wait" then return TX("from level %d"):format(ns.Plan.NeedLevel(q)), UI.GOLD end
     if q.group and e.state ~= "group" then return TX("Level %d"):format(q.ql) .. ", " .. TX("elite"), UI.GOLD end
     if q.skill then

@@ -92,7 +92,8 @@ local function Switch(label, x, y, get, set, tip)
 end
 
 local function Build()
-    f = UI.Box("CleanSweepSetup", W, "setPos", "Clean Sweep")
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    f = UI.Box("CleanSweepSetup", W, "setPos", "Clean Sweep " .. (get and get(ADDON, "Version") or ""))
     UI.Placer(f, "setPos", 0, -180)
     f:SetFrameStrata("DIALOG")
     tinsert(UISpecialFrames, "CleanSweepSetup")
@@ -126,3 +127,87 @@ function U.Toggle()
     f.RefreshProfs()
 end
 function U.Reset() if f then f.Put() end if ask then ask.Put() end end
+
+------------------------------------------------------------
+-- Notes (31 Dec 2026, Andreas: Brother Neals stands upstairs in the bell tower, hard to find)
+------------------------------------------------------------
+-- Your own ones: CleanSweepDB.notes = { [key] = { text, name, map, x, y (where you stood), t } }, for all characters.
+-- Those that come with the addon: ns.NOTES = { [key] = { English, German } }. key = "npc:id" or "goal:quest.goal"
+local N = {}
+ns.Notes = N
+ns.NOTES = ns.NOTES or {}
+local nf, key, who
+
+function N.Key(s)
+    if s.kind == "obj" then
+        local at = s.at or s.index
+        return at and "goal:" .. s.quest .. "." .. at, ns.QuestName(s.quest)
+    end
+    if s.kind == "level" or s.kind == "corpse" or s.kind == "none" or s.kind == "read" or s.kind == "talents" then return end
+    local p = s.place
+    if p and p.npc and p.npc ~= 0 then return "npc:" .. p.npc, p.name end
+end
+local function Own(k) local e = ns.DBNotes()[k]; return e and e.text end
+function ns.DBNotes() CleanSweepDB.notes = CleanSweepDB.notes or {} return CleanSweepDB.notes end
+local function Given(k) local e = ns.NOTES[k]; return e and (ns.DE and e[2] or e[1]) end
+function N.Text(s)
+    local k = N.Key(s)
+    local t = k and (Own(k) or Given(k))
+    return t and (t:gsub("|", "||")) or nil
+end
+
+local function Save(text)
+    text = (text or ""):match("^%s*(.-)%s*$")
+    if text == "" or text == Given(key) then ns.DBNotes()[key] = nil
+    else
+        local e = { text = text, name = who, t = time() }
+        pcall(function()
+            local map = C_Map.GetBestMapForUnit("player")
+            local x, y = C_Map.GetPlayerMapPosition(map, "player"):GetXY()
+            e.map, e.x, e.y = map, math.floor(x * 10000 + 0.5) / 100, math.floor(y * 10000 + 0.5) / 100
+        end)
+        ns.DBNotes()[key] = e
+    end
+    nf:Hide()
+    ns.Refresh()
+end
+local function BuildNote()
+    local w = 360
+    nf = UI.Box("CleanSweepNote", w, "notePos")
+    UI.Placer(nf, "notePos", 0, -240)
+    nf:SetFrameStrata("DIALOG")
+    local back = CreateFrame("Frame", nil, nf, "BackdropTemplate")
+    back:SetPoint("TOPLEFT", PAD, -38); back:SetPoint("TOPRIGHT", -PAD, -38); back:SetHeight(92)
+    back:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    back:SetBackdropColor(0, 0, 0, 0.6); back:SetBackdropBorderColor(0.22, 0.26, 0.32, 1)
+    local e = CreateFrame("EditBox", nil, back)
+    e:SetPoint("TOPLEFT", 8, -8); e:SetPoint("BOTTOMRIGHT", -8, 8)
+    e:SetMultiLine(true); e:SetAutoFocus(false); e:SetMaxLetters(250); e:SetFontObject("GameFontHighlight")
+    e:SetScript("OnEnterPressed", function(self) Save(self:GetText()) end)
+    e:SetScript("OnEscapePressed", function() nf:Hide() end)
+    back:EnableMouse(true); back:SetScript("OnMouseDown", function() e:SetFocus() end)
+    nf.edit = e
+    local bw = (w - 2 * PAD - 8) / 2
+    local del = UI.Button(nf, TX("Delete"), bw, 28, function() Save("") end)
+    del:SetPoint("BOTTOMLEFT", PAD, 12)
+    local ok = UI.Button(nf, TX("Save"), bw, 28, function() Save(e:GetText()) end, true)
+    ok:SetPoint("LEFT", del, "RIGHT", 8, 0)
+    nf:SetHeight(38 + 92 + 12 + 28 + 12)
+end
+-- target = for the one you have selected (/sweep note), else for the step in the window
+function N.Open(target)
+    local k, name
+    if target then
+        local ok, id = pcall(function() local kind, i = UnitGUID("target"):match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)"); return kind == "Creature" and tonumber(i) or nil end)
+        if ok and id then k, name = "npc:" .. id, UnitName("target") end
+    end
+    local s = ns.Plan.last and ns.Plan.last.now
+    if not k and s then k, name = N.Key(s) end
+    if not k then return end
+    if not nf then BuildNote() end
+    key, who = k, name
+    nf.title:SetText(TX("Note: %s"):format(name or "?"))
+    nf.edit:SetText(Own(k) or Given(k) or "")
+    nf:Show()
+    nf.edit:SetFocus()
+end

@@ -133,6 +133,9 @@ local function Build()
     f.zoneBack:SetPoint("TOPLEFT", 1, -27); f.zoneBack:SetPoint("TOPRIGHT", -1, -27)
     f.h1 = UI.Text(f, "GameFontNormalSmall", GOLD); f.h1:SetText(TX("Now"))
     f.name = UI.Text(f, "GameFontHighlightLarge")
+    f.note = UI.Button(f, TX("Note"), 58, 18, function() ns.Notes.Open() end)
+    f.note:SetPoint("TOPRIGHT", -PAD, -36)
+    UI.Tip(f.note, TX("Note"), TX("Write down what helps here, for instance how to find somebody. It is shown every time you come here."))
     f.name:SetWidth(W - 2 * PAD)
     f.sub = UI.Text(f, "GameFontHighlight")
     f.num = UI.Text(f, "GameFontHighlight", nil, "RIGHT")
@@ -147,23 +150,27 @@ local function Build()
         a.sub:SetWidth(W - 2 * PAD - 62); a.sub:SetWordWrap(false)
         f.area[i] = a
     end
-    local bw = (W - 2 * PAD - 12) / 3
+    local bw = (W - 2 * PAD - 18) / 4
     f.b1 = UI.Button(f, TX("Later"), bw, 26, function()
-        if ns.Plan.last and ns.Plan.last.finished then ns.Plan.NextZone() else ns.Plan.Later() end
+        if ns.Plan.last and ns.Plan.last.finished then ns.Choose.Toggle() else ns.Plan.Later() end
     end)
     f.b1.tip = function(self)
         local done = ns.Plan.last and ns.Plan.last.finished
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(self.text:GetText(), 1, 1, 1)
-        GameTooltip:AddLine(done and TX("Goes on in the next zone.") or TX("Puts this quest off for 15 minutes and shows the next one."), 0.8, 0.8, 0.8, true)
+        local now = ns.Plan.last and ns.Plan.last.now
+        GameTooltip:AddLine(done and TX("Choose the zone you want to do.") or now and now.kind == "level" and now.low and TX("Goes on with the strong enemies, until you reach the next level.") or TX("Puts this quest off for 15 minutes and shows the next one."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end
-    f.b2 = UI.Button(f, TX("Whole zone"), bw, 26, function() ns.Zone.Toggle() end)
-    UI.Tip(f.b2, TX("Whole zone"), TX("All quests of the zone and how far they are."))
+    f.b2 = UI.Button(f, TX("Quests"), bw, 26, function() ns.Zone.Toggle() end)
+    UI.Tip(f.b2, TX("Quests"), TX("All quests of the zone and how far they are."))
+    f.b4 = UI.Button(f, TX("Zones"), bw, 26, function() ns.Choose.Toggle() end)
+    UI.Tip(f.b4, TX("Zones"), TX("Choose the zone you want to do."))
     f.b3 = UI.Button(f, TX("Setup"), bw, 26, function() ns.Setup.Toggle() end)
     f.b1:SetPoint("BOTTOMLEFT", PAD, 10)
     f.b2:SetPoint("LEFT", f.b1, "RIGHT", 6, 0)
-    f.b3:SetPoint("LEFT", f.b2, "RIGHT", 6, 0)
+    f.b4:SetPoint("LEFT", f.b2, "RIGHT", 6, 0)
+    f.b3:SetPoint("LEFT", f.b4, "RIGHT", 6, 0)
 end
 
 function M.IsShown() return f ~= nil and f:IsShown() end
@@ -189,13 +196,15 @@ function M.Update(plan)
     local y = -40
     local function At(t, x, dy, height) t:ClearAllPoints(); t:SetPoint("TOPLEFT", x, y + (dy or 0)); if height then y = y - height end t:Show() end
     local s = plan.now
+    f.note:SetShown(not plan.finished and s ~= nil and ns.Notes.Key(s) ~= nil)
     f.num:Hide(); f.more:Hide(); f.goalBack:Hide(); f.goalFill(0, 1)
     if plan.finished then
         f.h1:SetText(TX("Zone done"))
         At(f.h1, PAD, 0, 16)
         f.name:SetText(TX("%s is done"):format(plan.title)); f.name:SetTextColor(unpack(GOLD))
         At(f.name, PAD, 0, f.name:GetStringHeight() + 6)
-        local t = plan.zone < #ns.ZONES and TX("Next zone: %s"):format(ns.AreaName(ns.ZONES[plan.zone + 1].area)) or TX("More zones will follow.")
+        local next = ns.ZONES[ns.Plan.Suggest()]
+        local t = next.area ~= ns.ZONES[plan.zone].area and TX("Fits your level: %s"):format(ns.AreaName(next.area)) or TX("More zones will follow.")
         if plan.take[1] then
             local names = {}
             for i = 1, math.min(5, #plan.take) do names[i] = ns.QuestName(plan.take[i]) end
@@ -206,8 +215,10 @@ function M.Update(plan)
         At(f.sub, PAD, 0, f.sub:GetStringHeight() + 10)
     elseif s then
         local title, text = ns.StepText(s)
-        if s.place and s.kind ~= "obj" then text = ns.StopText(plan) end
+        if s.place and s.kind ~= "obj" and s.kind ~= "fly" and s.kind ~= "level" then text = ns.StopText(plan) end
         if plan.stone then text = (text ~= "" and text .. "\n" or "") .. "|cff80d4ff" .. TX("Use your hearthstone: it is ready and takes you to %s."):format(plan.stone) .. "|r" end
+        local note = ns.Notes.Text(s)
+        if note then text = (text ~= "" and text .. "\n" or "") .. "|cffffe08a" .. note .. "|r" end
         f.h1:SetText(TX("Now")); At(f.h1, PAD, 0, 16)
         f.name:SetText(title); f.name:SetTextColor(1, 1, 1)
         At(f.name, PAD, 0, f.name:GetStringHeight() + 5)
@@ -222,7 +233,7 @@ function M.Update(plan)
         end
         local more = s.kind == "obj" and ns.GoalText(plan) or ""
         if plan.passing then
-            more = more .. (more ~= "" and "\n" or "") .. "|cffff9933" .. TX("Right here: \"%s\", elite, look for others"):format(ns.QuestName(plan.passing.quest)) .. "|r"
+            more = more .. (more ~= "" and "\n" or "") .. "|cffff9933" .. (plan.passing.hard and TX("Right here: \"%s\", easier with others") or TX("Right here: \"%s\", elite, look for others")):format(ns.QuestName(plan.passing.quest)) .. "|r"
         end
         if more ~= "" then f.more:SetText(more); At(f.more, PAD, 0, f.more:GetStringHeight() + 6) end
         y = y - 4
@@ -242,8 +253,8 @@ function M.Update(plan)
             y = y - 5
         end
     end
-    f.b1.text:SetText(plan.finished and TX("Go on") or TX("Later"))
-    f.b1:SetShown(not plan.finished or plan.zone < #ns.ZONES)
+    f.b1.text:SetText(plan.finished and TX("Zones") or s and s.low and s.kind == "level" and TX("Do it anyway") or TX("Later"))
+    f.b1:SetShown(not plan.finished)
     f:SetHeight(-y + 46)
 end
 
@@ -305,11 +316,13 @@ SLASH_CLEANSWEEP2 = "/cleansweep"
 SlashCmdList.CLEANSWEEP = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     if msg == "setup" or msg == "config" then ns.Setup.Toggle()
-    elseif msg == "zone" then ns.Zone.Toggle()
+    elseif msg == "zone" or msg == "quests" then ns.Zone.Toggle()
+    elseif msg == "zones" then ns.Choose.Toggle()
+    elseif msg == "note" then ns.Notes.Open(true)
     elseif msg == "restart" then ns.Plan.Restart()
     elseif msg == "reset" then
         local s = ns.S()
-        s.winPos, s.zonePos, s.setPos, s.arrowX, s.arrowY = nil, nil, nil, nil, nil
-        M.Reset(); ns.Zone.Reset(); ns.Setup.Reset()
+        s.winPos, s.zonePos, s.choosePos, s.setPos, s.arrowX, s.arrowY = nil, nil, nil, nil, nil, nil
+        M.Reset(); ns.Zone.Reset(); ns.Choose.Reset(); ns.Setup.Reset()
     else M.Toggle() end
 end
