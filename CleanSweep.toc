@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: |cff80d4ffClean Sweep|r [Forever]
+## Notes: Finish every quest in a zone before you move on.
+## Notes-deDE: Jede Quest einer Zone erledigen, bevor es in die nächste geht.
+## Author: Andreaswagner-ux
+## Category: Nexus - Addons for work and play
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## Version: 0.1.0
+## Dependencies: NexusDB
+## SavedVariables: CleanSweepDB
+## SavedVariablesPerCharacter: CleanSweepCharDB
+## X-License: GPL-3.0-or-later
+
+Locales.lua
+Quests.lua
+Core.lua
+Plan.lua
+Arrow.lua
+Window.lua
+Zone.lua
+Setup.lua
+Auto.lua
