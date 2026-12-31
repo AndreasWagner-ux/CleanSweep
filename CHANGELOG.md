@@ -2,7 +2,9 @@
 
 ## Version 0.1.0
 
-First version, not released yet.
+31 December 2026 / 31. Dezember 2026
+
+First version. After copying the folder, please restart the game. / Erste Version. Nach dem Kopieren des Ordners bitte das Spiel neu starten.
 
 ### English
 

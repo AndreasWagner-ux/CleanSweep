@@ -1,0 +1,43 @@
+# Makes a release by itself when the version in CleanSweep.toc changes on main.
+# Can also be started by hand: Actions > Release > Run workflow.
+# NexusDB is not in the zip: it is a separate download, the release text says so.
+# The release text is the section "## Version x.y.z" in CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [CleanSweep.toc, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^## Version: *//p' CleanSweep.toc | tr -d '\r ')
+          test -n "$version"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released, nothing to do."
+            exit 0
+          fi
+          tr -d '\r' < CHANGELOG.md | awk -v h="## Version $version" '
+            $0 == h { on = 1; next }
+            on && /^## / { exit }
+            on' > /tmp/notes.md
+          grep -q '[^[:space:]]' /tmp/notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          printf '\n**Also needed: NexusDB**, the shared database. It is not in this zip. Install it from https://github.com/AndreasWagner-ux/NexusDB/releases\n\n**Wird auch gebraucht: NexusDB**, die gemeinsame Datenbank. Sie ist nicht in dieser Zip. Installiere sie von https://github.com/AndreasWagner-ux/NexusDB/releases\n' >> /tmp/notes.md
+          mkdir -p /tmp/build/CleanSweep
+          cp *.lua CleanSweep.toc README.md LICENSE /tmp/build/CleanSweep/
+          (cd /tmp/build && zip -qr "/tmp/CleanSweep-$version.zip" .)
+          gh release create "$tag" "/tmp/CleanSweep-$version.zip" \
+            --target "$GITHUB_SHA" --title "Clean Sweep $version" --notes-file /tmp/notes.md --latest
