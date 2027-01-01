@@ -168,4 +168,10 @@ if ns.DE then
     T["With luck they drop something that starts \"%s\"."] = "Mit Glück lassen sie etwas fallen, das „%s“ startet."
     T["Several as strong as you stand together: go in rested and lure them out one by one."] = "Mehrere, so stark wie du, stehen beieinander: Geh ausgeruht hin und lock sie einzeln heraus."
     T["You can learn %d new spells right now."] = "Du kannst hier gerade %d neue Zauber lernen."
+    T["On the way"] = "Unterwegs"
+    T["Take the tram to Ironforge. The entrance is in the Dwarven District."] = "Fahr mit der Tiefenbahn nach Eisenschmiede. Der Eingang ist im Zwergendistrikt."
+    T["Take the tram to Stormwind. The entrance is in Tinker Town."] = "Fahr mit der Tiefenbahn nach Sturmwind. Der Eingang ist in der Tüftlerstadt."
+    T["Leave the city through the big gate."] = "Verlass die Stadt durch das große Tor."
+    T["Follow the road through Dun Morogh to the east, through the pass into Loch Modan."] = "Folge der Straße durch Dun Morogh nach Osten und durch den Pass nach Loch Modan."
+    T["Follow the road through the pass and Dun Morogh to Ironforge."] = "Folge der Straße durch den Pass und Dun Morogh nach Eisenschmiede."
 end

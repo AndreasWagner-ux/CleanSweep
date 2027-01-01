@@ -1,5 +1,5 @@
--- CleanSweep [Forever] - the zones. Every zone stands for itself (31 Dec 2026, Andreas) and has two files: its way (Westfall.lua)
--- and its quests (WestfallQuests.lua, generated). A new zone = these two files in the TOC.
+-- CleanSweep [Forever] - the zones. Every zone stands for itself (31 Dec 2026, Andreas) and has two files: its way (13-17_Westfall.lua)
+-- and its quests (13-17_WestfallQuests.lua, generated). The numbers are the levels (1 Jan 2027, Andreas). A new zone = these two files in the TOC.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -36,5 +36,7 @@ function ns.AddQuests(area, quests, foe, kind, hunt)
     for _, id in ipairs(z.luck or {}) do ns.QUESTS[id].luck = true end
     for id, skill in pairs(z.craft or {}) do ns.QUESTS[id].craft = skill end
     for id, b in pairs(z.bring or {}) do ns.QUESTS[id].bring = b end
+    for id, t in pairs(z.timed or {}) do ns.QUESTS[id].timed = t end
+    for id, lv in pairs(z.far or {}) do ns.QUESTS[id].far = lv end
     for id, lv in pairs(z.hard or {}) do ns.QUESTS[id].hard = lv end
 end

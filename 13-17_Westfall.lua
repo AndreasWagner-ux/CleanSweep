@@ -14,7 +14,7 @@ ns.AddZone({
     shops = { { npc = 1668, map = 1436, x = 57.6, y = 53.9, name = "William MacGregor" } },
     hard = { [14] = 18, [152] = 19, [104] = 21 }, -- [quest] = level alone: many enemies, stronger than what the zone makes of you
     luck = { 184, 136, 92910 }, -- what starts them drops by chance: nobody is sent to farm it
-    notes = { -- see Northshire.lua; dangers and places that are hard to find (31 Dec 2026)
+    notes = { -- see 01-05_Northshire.lua; dangers and places that are hard to find (31 Dec 2026)
         ["npc:234"] = { "He stands at the very top of the tower.", "Er steht ganz oben im Turm." }, -- Gryan Stoutmantle
         ["npc:491"] = { "Inside the tower.", "Im Turm." }, -- Quartermaster Lewis
         ["npc:235"] = { "Inside the farmhouse.", "Im Bauernhaus." }, -- Salma Saldean

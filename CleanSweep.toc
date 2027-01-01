@@ -13,12 +13,14 @@
 
 Locales.lua
 Zones.lua
-Northshire.lua
-NorthshireQuests.lua
-Elwynn.lua
-ElwynnQuests.lua
-Westfall.lua
-WestfallQuests.lua
+01-05_Northshire.lua
+01-05_NorthshireQuests.lua
+05-13_Elwynn.lua
+05-13_ElwynnQuests.lua
+13-17_Westfall.lua
+13-17_WestfallQuests.lua
+16-19_LochModan.lua
+16-19_LochModanQuests.lua
 Core.lua
 Flights.lua
 Plan.lua

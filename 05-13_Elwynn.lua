@@ -32,7 +32,7 @@ ns.AddZone({
         need = { 4536, 4, "Shiny Red Apple", "Glänzender roter Apfel" }, cost = 25,
         from = { { 66, "Tharynn Bouden", false, { 1429, 41.82, 67.16 } }, { 894, "Homer Stonefield", false, { 1429, 33.7, 83 } } },
         at = { { -562131, "Applejack Still", "Apfelschnapsbrenner", { 1429, 24.55, 58.04 } } } } },
-    notes = { -- see Northshire.lua
+    notes = { -- see 01-05_Northshire.lua
         -- by Andreas, 31 Dec 2026
         ["npc:906"] = { "He stands in the cellar of the inn in Goldshire.", "Er steht im Keller vom Gasthaus in Goldhain." }, -- Maximillian Crowe
         ["npc:5495"] = { "In the cellar of the tavern \"The Slaughtered Lamb\".", "Im Keller der Taverne \"Zum Geschlachteten Lamm\"." }, -- Ursula Deline

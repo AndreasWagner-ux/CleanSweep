@@ -1,5 +1,5 @@
 -- CleanSweep [Forever] - the plan: which quests belong to the zone, how far they are and what is next.
--- The way is a fixed list for every zone (list in Northshire.lua, Elwynn.lua ...). Every zone stands for itself.
+-- The way is a fixed list for every zone (list in 01-05_Northshire.lua, 05-13_Elwynn.lua ...). Every zone stands for itself.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -86,7 +86,10 @@ end
 -- 30 Dec 2026 (Andreas): group quests belong to the way. Taken when it fits, done only with a real chance:
 -- alone two levels above the quest, with others earlier. Until then you keep them.
 -- hard: the same for quests without an elite, whose many enemies are stronger than what the zone makes of you
+-- far: it only leads to somebody far away, through a zone that is too dangerous before this level
+local function TooFar(q) return q.far and ns.Level() < q.far end
 local function NeedLevel(q)
+    if q.far then return q.far end
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
     if q.hard then return q.hard - (n >= 3 and 3 or n == 2 and 1 or 0) end
     return q.ql + (n >= 3 and -2 or n == 2 and 0 or 2)
@@ -102,7 +105,9 @@ local function Behind(id, seen)
     seen[id] = true
     local function Blocks(o)
         local p = ns.QUESTS[o]
-        if not p or ns.Done(o) or Gone(o) or ns.On(o) and ns.Ready(o) then return false end
+        if not p or ns.Done(o) or Gone(o) then return false end
+        if TooFar(p) then return true end
+        if ns.On(o) and ns.Ready(o) then return false end
         return not Chance(p) or not ns.On(o) and Behind(o, seen)
     end
     local n, g = 0, 0
@@ -122,6 +127,7 @@ function P.State(id)
     if not q or not Mine(q) then return nil end
     if ns.Done(id) then return "done" end
     if ns.On(id) and q.craft and not ns.Ready(id) and ns.Skill(q.skill[1]) < q.craft then return "craft" end
+    if ns.On(id) and TooFar(q) then return "wait" end
     if ns.On(id) then return ns.Ready(id) and "ready" or Chance(q) and "active" or "wait" end
     if Gone(id) or not q.from and not q.loot then return nil end
     if q.skill and not ns.WantsProf(q.skill[1]) then return nil end
@@ -459,6 +465,7 @@ local DETOUR, ASIDE = 120, { learn = true, rank = true, meet = true, spells = tr
 local HUB = 80 -- yards: people this near are visited first
 -- do all these places lie outside of the zone and of Stormwind?
 local function Outside(maps, zi)
+    for m in pairs(ns.ZONES[zi].also or {}) do if maps and maps[m] then return false end end
     return maps and next(maps) and not maps[1453] and not maps[ns.ZONES[zi].map] or false
 end
 -- 31 Dec 2026 (Andreas): every zone stands for itself. What belongs to it: its own quests, and what is taken in another zone but done here
@@ -497,7 +504,7 @@ local function Look(id, q, zi)
     local st = P.State(id)
     if not st or not Belongs(id, q, zi, st) then return nil, nil, st end
     if st == "locked" and Shut(id, zi) then st = "shut" end
-    local leaves = (st == "ready" or st == "active") and not q.class
+    local leaves = (st == "ready" or st == "active") and not q.class and not q.far
         and (not q.obj and Outside(q.endMaps, zi) or Outside(q.goalMaps, zi) or q.out and q.zone == zi)
     return st, leaves, st
 end
@@ -892,6 +899,14 @@ function P.Make()
             if not there then steps[#steps + 1] = pick end
         end
     end
+    -- 1 Jan 2027: a quest whose time is running comes before everything else
+    for _, s in ipairs(steps) do
+        local t = s.quest and ns.QUESTS[s.quest].timed
+        if t and not s.off and (s.kind == "to" or s.kind == "obj" and t == true) and not (best and best.kind == "read") then
+            if best ~= s then best = s; best.aside = true end
+            break
+        end
+    end
     -- 31 Dec 2026 (Andreas): repair and sell in between. At once when it is urgent, else when somebody for it is near
     local want, why = ns.ShopNeed()
     if want and not (c.later.shop and now - c.later.shop < LATER) then
@@ -1020,9 +1035,21 @@ function P.Make()
     else plan.now = { kind = "none", key = "none" } end
     -- 31 Dec 2026 (Andreas: flight points whenever possible): first to the flight master when that is faster
     local go = plan.now
-    if go and go.place and not plan.stone and not (c.later.fly and now - c.later.fly < LATER) then
+    -- 1 Jan 2027: between Stormwind and Ironforge, and through the pass into Loch Modan, the straight line leads into the mountains
+    local road, riding = nil, false
+    if go and go.place and not plan.stone then road, riding = ns.Road(go.place, pc) end
+    if riding and go.kind ~= "corpse" then
+        plan.now = { kind = "road", key = "road", goal = go, road = road, dist = 1e7 }
+        plan.here, plan.area = {}, {}
+    elseif go and go.place and not plan.stone and not (c.later.fly and now - c.later.fly < LATER) then
         local a, b = ns.Flight(go.place, go.dist, pc, px, py)
+        -- a flight that does not get over the mountains is no help: then to the next place of the road, also with the gryphon
+        if road and not (b and ns.Side(b.map) == ns.Side(go.place.map)) then a, b = ns.Flight(road, ns.Dist(road, pc, px, py), pc, px, py) end
         if a then plan.now = { kind = "fly", key = "fly", place = a, dist = ns.Dist(a, pc, px, py), to = b, goal = go }; plan.here, plan.area = {}, {} end
+    end
+    if road and plan.now == go then
+        plan.now = { kind = "road", key = "road", place = road, dist = ns.Dist(road, pc, px, py), goal = go, road = road }
+        plan.here, plan.area = {}, {}
     end
     P.last = plan
     return plan
@@ -1032,6 +1059,7 @@ end
 function P.Later()
     local s = P.last and P.last.now
     if s and s.kind == "corpse" then return end
+    if s and s.kind == "road" then s = s.goal end
     if s and (s.kind == "fly" or s.kind == "taxi") then ns.C().later[s.kind] = time(); ns.Refresh() return end
     if s and s.kind == "talents" then ns.C().later.talents = time(); ns.Refresh() return end
     if s and s.kind == "shop" then ns.C().later.shop = time(); ns.Refresh() return end
@@ -1212,6 +1240,10 @@ function ns.StepText(s)
     if s.kind == "fly" then
         local t = ns.StepText(s.goal)
         return who, TX("Fly to: %s"):format(ns.ZoneName(s.to.map)) .. "\n|cffa9b3c0" .. TX("From there on to: %s"):format(s.goal.place.name and s.goal.kind ~= "obj" and s.goal.place.name or t) .. "|r"
+    end
+    if s.kind == "road" then
+        local t = ns.StepText(s.goal)
+        return s.place and who or TX("On the way"), TX(s.road.text) .. "\n|cffa9b3c0" .. TX("From there on to: %s"):format(s.goal.place.name and s.goal.kind ~= "obj" and s.goal.place.name or t) .. "|r"
     end
     if s.kind == "taxi" then return who, TX("Talk to the flight master, then you can fly from here.") end
     if s.kind == "shop" then return who, TX("Repair and sell") .. "\n|cffffd100" .. s.why .. "|r" end

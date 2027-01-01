@@ -215,7 +215,7 @@ function M.Update(plan)
         At(f.sub, PAD, 0, f.sub:GetStringHeight() + 10)
     elseif s then
         local title, text = ns.StepText(s)
-        if s.place and s.kind ~= "obj" and s.kind ~= "fly" and s.kind ~= "level" then text = ns.StopText(plan) end
+        if s.place and s.kind ~= "obj" and s.kind ~= "fly" and s.kind ~= "road" and s.kind ~= "level" then text = ns.StopText(plan) end
         if plan.stone then text = (text ~= "" and text .. "\n" or "") .. "|cff80d4ff" .. TX("Use your hearthstone: it is ready and takes you to %s."):format(plan.stone) .. "|r" end
         local note = ns.Notes.Text(s)
         if note then text = (text ~= "" and text .. "\n" or "") .. "|cffffe08a" .. note .. "|r" end

@@ -45,6 +45,39 @@ function ns.AtTaxi()
     end)
 end
 
+------------------------------------------------------------
+-- The road between the south (Stormwind) and the north (Ironforge, Dun Morogh, Loch Modan) (1 Jan 2027)
+------------------------------------------------------------
+-- 1 = south, 2 = north of the mountains
+local SIDE = { [1453] = 1, [1429] = 1, [1436] = 1, [1433] = 1, [1431] = 1, [1434] = 1, [1455] = 2, [1426] = 2, [1432] = 2, [1437] = 2 }
+function ns.Side(map) return SIDE[map] end
+local DE = ns.DE
+-- entrances of the tram: QuestieDB; the gate and the pass: where the road leaves the map
+local TRAM_S = { map = 1453, x = 71.98, y = 27.61, name = DE and "Tiefenbahn" or "Deeprun Tram", text = "Take the tram to Ironforge. The entrance is in the Dwarven District." }
+local TRAM_N = { map = 1455, x = 84.1, y = 53.1, name = DE and "Tiefenbahn" or "Deeprun Tram", text = "Take the tram to Stormwind. The entrance is in Tinker Town." }
+local GATE = { map = 1455, x = 15.5, y = 87, name = DE and "Tor von Eisenschmiede" or "Gates of Ironforge", text = "Leave the city through the big gate." }
+local PASS = { map = 1432, x = 19.6, y = 63.1, name = DE and "Pass nach Loch Modan" or "South Gate Pass", text = "Follow the road through Dun Morogh to the east, through the pass into Loch Modan." }
+local BACK = { map = 1455, x = 15.5, y = 87, name = DE and "Tor von Eisenschmiede" or "Gates of Ironforge", text = "Follow the road through the pass and Dun Morogh to Ironforge." }
+local last -- the tram has no map: until you are out of it, its text stays
+-- where the road goes on to this place, nil = straight on; second value: you are sitting in the tram
+function ns.Road(place, pc)
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    if not pc or not ok or not map then
+        if last and (last == TRAM_S or last == TRAM_N) then return last, true end
+        return
+    end
+    local from, to, r = SIDE[map], SIDE[place.map], nil
+    if from and to then
+        if from == 1 and to == 2 then r = TRAM_S
+        elseif from == 2 and to == 1 then r = map == 1455 and TRAM_N or BACK
+        elseif map == 1455 and (place.map == 1432 or place.map == 1426) then r = GATE
+        elseif map == 1426 and place.map == 1432 then r = PASS
+        elseif map == 1432 and (place.map == 1455 or place.map == 1426) then r = BACK end
+    end
+    last = r
+    return r
+end
+
 local NEAR = 300 -- yards: an unknown flight point this near is worth the way
 function ns.NewFlight(pc, px, py)
     local best, bestD
