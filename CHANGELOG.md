@@ -1,5 +1,29 @@
 # Changelog
 
+## Version 0.1.2
+
+1 January 2027 / 1. Januar 2027
+
+New files: please restart the game. NexusDB 0.1.13 is recommended. The zone files have new names with the levels in them. The old files `Northshire.lua`, `NorthshireQuests.lua`, `Elwynn.lua`, `ElwynnQuests.lua`, `Westfall.lua` and `WestfallQuests.lua` in the folder are no longer used, you can delete them.
+
+### English
+
+- **New zone: Loch Modan**, levels 16 to 19, as the next one after Westfall. It has not been played through in the game yet, so please report what does not fit.
+- **The way there** belongs to it: with the tram from Stormwind to Ironforge, and through the pass to Loch Modan.
+- **Quests with a time limit** are no longer interrupted by handing in other quests on the way.
+- **Every character has its own settings.** Your settings so far are taken over for every character.
+- Westfall: the German name of one enemy is corrected.
+
+### Deutsch
+
+Neue Dateien: bitte das Spiel neu starten. NexusDB 0.1.13 wird empfohlen. Die Dateien der Zonen heißen jetzt anders, mit den Stufen im Namen. Die alten Dateien `Northshire.lua`, `NorthshireQuests.lua`, `Elwynn.lua`, `ElwynnQuests.lua`, `Westfall.lua` und `WestfallQuests.lua` im Ordner werden nicht mehr gebraucht, du kannst sie löschen.
+
+- **Neue Zone: Loch Modan**, Stufe 16 bis 19, als nächste nach Westfall. Sie wurde im Spiel noch nicht durchgespielt, also melde bitte, was nicht passt.
+- **Der Weg dorthin** gehört dazu: mit der Tiefenbahn von Sturmwind nach Eisenschmiede und durch den Pass nach Loch Modan.
+- **Quests mit Zeitlimit** werden nicht mehr durch die Abgabe anderer Quests unterbrochen.
+- **Jeder Charakter hat seine eigenen Einstellungen.** Deine bisherigen Einstellungen werden für jeden Charakter übernommen.
+- Westfall: Der Name eines Gegners ist berichtigt, es ist der Junge Geiferzahn.
+
 ## Version 0.1.1
 
 31 December 2026 / 31. Dezember 2026

@@ -11,14 +11,24 @@ ns.DB = NexusDB_AW_API
 ------------------------------------------------------------
 -- Saved data
 ------------------------------------------------------------
--- CleanSweepDB.settings; CleanSweepCharDB: profs = { [key] = true } or false (none wanted), nil = not asked yet,
+-- CleanSweepDB: base, notes; CleanSweepCharDB: settings, profs = { [key] = true } or false (none wanted), nil = not asked yet,
 -- later = { [quest] = time } put off with "Later", area = the zone being done, at = { [area] = place in its list }
+-- 1 Jan 2027 (Andreas: he switched something off for one character, and it was back later): every character has its own
+-- settings. CleanSweepDB.base = what was set for all before, a new character starts with it.
+local function Copy(t)
+    if type(t) ~= "table" then return t end
+    local n = {}
+    for k, v in pairs(t) do n[k] = Copy(v) end
+    return n
+end
 function ns.InitDB()
     CleanSweepDB = CleanSweepDB or {}
-    CleanSweepDB.settings = CleanSweepDB.settings or {}
+    CleanSweepCharDB = CleanSweepCharDB or {}
+    CleanSweepDB.base = CleanSweepDB.base or CleanSweepDB.settings or {}
+    CleanSweepCharDB.settings = CleanSweepCharDB.settings or Copy(CleanSweepDB.base)
+    CleanSweepDB.settings = CleanSweepCharDB.settings -- everybody reads it here
     local s = CleanSweepDB.settings
     if s.units == nil then s.units = DE and "m" or "yd" end
-    CleanSweepCharDB = CleanSweepCharDB or {}
     CleanSweepCharDB.later = CleanSweepCharDB.later or {}
 end
 function ns.S() return CleanSweepDB.settings end

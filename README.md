@@ -4,7 +4,7 @@
 
 Most leveling guides take you to the next zone as fast as they can and leave quests behind. Clean Sweep does the opposite: it leads you through all the quests of a zone, one after the other, and only then on to the next one. No daily or weekly quests, no race to the top level.
 
-> **Early version.** So far it covers humans in Northshire, Elwynn Forest with Stormwind, and Westfall. Westfall has not been played through in the game yet. More zones and races will follow.
+> **Early version.** So far it covers humans in Northshire, Elwynn Forest with Stormwind, Westfall and Loch Modan. Westfall and Loch Modan have not been played through in the game yet. More zones and races will follow.
 
 ## What it does
 
